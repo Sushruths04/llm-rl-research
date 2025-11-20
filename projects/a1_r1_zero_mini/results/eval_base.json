@@ -1,0 +1,23 @@
+[
+  {
+    "benchmark": "gsm8k",
+    "n": 1319,
+    "pass@1": 0.502,
+    "maj@8": 0.541,
+    "ckpt": "base"
+  },
+  {
+    "benchmark": "math500",
+    "n": 500,
+    "pass@1": 0.304,
+    "maj@8": 0.342,
+    "ckpt": "base"
+  },
+  {
+    "benchmark": "aime2024",
+    "n": 30,
+    "pass@1": 0.0,
+    "maj@8": 0.0,
+    "ckpt": "base"
+  }
+]

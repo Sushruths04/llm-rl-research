@@ -1,0 +1,52 @@
+"""
+projects/c1-dreamerv3-rssm/config.yaml — DreamerV3 RSSM configuration.
+"""
+
+experiment:
+  name: dreamerv3_rssm
+  seed: 42
+  device: cuda
+  ckpt_dir: checkpoints/dreamerv3
+  log_dir: logs/dreamerv3
+
+model:
+  obs_dim: 64
+  action_dim: 4
+  state_dim: 4096
+  stochastic_dim: 1024
+  num_classes: 32
+  class_dim: 32
+  encoder_hidden: [512, 1024]
+  decoder_hidden: [512]
+  reward_bins: 255
+  critic_bins: 255
+
+training:
+  epochs: 100000
+  batch_size: 32
+  seq_len: 64
+  lr: 0.0001
+  lr_warmup: 1000
+  grad_clip: 1000.0
+  adam_eps: 1e-8
+  adam_betas: [0.9, 0.999]
+
+loss_weights:
+  recon: 1.0
+  reward: 1.0
+  continue: 1.0
+  kl: 0.5
+  actor: 1.0
+  critic: 1.0
+
+imagination:
+  horizon: 15
+  batch_size: 1024
+  discount: 0.99
+  lambda_: 0.95
+
+replay:
+  capacity: 1000000
+  batch_size: 32
+  seq_len: 64
+  sample_preference: 0.5  # uniform vs recent

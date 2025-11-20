@@ -1,0 +1,35 @@
+model:
+  base_id: "Qwen/Qwen2.5-Math-1.5B"
+  lora_rank: 4
+  lora_alpha: 8
+  load_4bit: false
+
+data:
+  dataset: "gsm8k"
+  n_train: 8
+  max_length: 256
+
+training:
+  steps: 5
+  batch_prompts: 1
+  group_size: 2
+  lr: 1.0e-5
+  max_grad_norm: 1.0
+  eval_every: 5
+  save_every: 5
+
+rollout:
+  temperature: 1.0
+  top_p: 0.95
+  max_tokens: 64
+  use_vllm: false
+
+loss:
+  clip_eps: 0.2
+  kl_init_beta: 0.01
+  target_kl: 0.05
+  format_bonus: 0.1
+
+logging:
+  project: "a1-smoke"
+  wandb: false

@@ -1,0 +1,15 @@
+model:
+  base_id: "Qwen/Qwen2.5-Math-1.5B-Instruct"
+  lora_rank: 16
+  load_4bit: true
+
+search:
+  beam_width: 4
+  branch_factor: 4
+  max_depth: 10
+  temperature: 0.8
+  max_tokens_per_step: 256
+
+logging:
+  project: "a2-smoke"
+  wandb: false

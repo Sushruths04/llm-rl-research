@@ -1,0 +1,33 @@
+model:
+  vision: "facebook/dinov2-base"
+  text: "Qwen/Qwen2.5-0.5B"
+  fusion:
+    dim: 768
+    layers: 3
+    heads: 8
+  action_head: "discrete"
+  action_bins: 256
+  action_chunk: 8
+
+data:
+  suite: "libero_spatial"
+  rgb_size: 224
+  hdf5_path: "data/libero/spatial/libero_spatial.hdf5"
+
+training:
+  epochs: 30
+  batch_size: 64
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  grad_accum: 1
+  eval_every: 1
+  save_every: 5
+  seed: 42
+
+logging:
+  project: "b1-openvla-mini-bc"
+  wandb: false
+
+hf:
+  username: "mitvho09"
+  repo_id: "mitvho09/openvla-mini-libero-spatial"

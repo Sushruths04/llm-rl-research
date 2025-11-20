@@ -1,0 +1,13 @@
+[project]
+name = "rl-advanced"
+version = "0.1.0"
+description = "Advanced RL/Agentic AI portfolio — shared infrastructure and flagship projects"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["shared*", "projects*"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.4", "black", "ruff"]
+llm = ["vllm>=0.6.5"]
+robotics = ["libero-rl", "robomimic", "metaworld-rl"]

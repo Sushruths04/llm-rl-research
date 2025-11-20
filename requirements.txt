@@ -1,0 +1,15 @@
+torch==2.5.1
+accelerate==1.2.1
+transformers==4.47.1
+datasets==3.2.0
+peft==0.14.0
+bitsandbytes==0.45.0
+trl==0.13.0
+wandb==0.19.1
+tensorboard==2.18.0
+huggingface-hub==0.27.0
+pydantic==2.10.4
+pyyaml==6.0.2
+numpy==1.26.4
+pytest==8.3.4
+jupyter==1.1.1

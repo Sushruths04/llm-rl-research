@@ -1,0 +1,47 @@
+model:
+  base_id: "Qwen/Qwen2.5-1.5B-Instruct"
+  lora_rank: 16
+  lora_alpha: 32
+  load_4bit: true
+
+data:
+  dataset: "argilla/ultrafeedback-binarized-preferences-cleaned"
+  n_prompts: 2000
+  max_length: 2048
+
+training:
+  steps: 600
+  batch_prompts: 2
+  group_size: 4
+  lr: 3.0e-6
+  max_grad_norm: 1.0
+  eval_every: 100
+  save_every: 200
+  seed: 42
+  max_turns: 3
+
+rollout:
+  temperature: 0.7
+  top_p: 0.95
+  max_tokens: 1024
+  use_vllm: true
+
+loss:
+  clip_eps: 0.2
+  kl_init_beta: 0.05
+  target_kl: 0.1
+  kl_horizon: 100
+  length_penalty: 0.001
+
+judge:
+  provider: "local"
+  model_id: "Qwen/Qwen2.5-7B-Instruct"
+  cache_dir: "data/judge_cache"
+
+logging:
+  project: "a3-rlaif"
+  wandb: false
+
+hf:
+  username: "mitvho09"
+  repo_id: "mitvho09/rlaif-constitutional-v1"

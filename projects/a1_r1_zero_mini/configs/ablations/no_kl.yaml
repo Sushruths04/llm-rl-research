@@ -1,0 +1,8 @@
+# A1 Ablation: No KL Penalty
+
+loss:
+  kl_init_beta: 0.0
+
+logging:
+  project: "a1-ablation-no-kl"
+  wandb: false

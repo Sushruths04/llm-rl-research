@@ -1,0 +1,8 @@
+# A1 Ablation: No Format Bonus
+
+loss:
+  format_bonus: 0.0
+
+logging:
+  project: "a1-ablation-no-format"
+  wandb: false

@@ -1,0 +1,33 @@
+model:
+  base_id: "Qwen/Qwen2.5-1.5B-Instruct"
+  lora_rank: 8
+  load_4bit: false
+
+data:
+  n_prompts: 10
+  max_length: 512
+
+training:
+  steps: 5
+  batch_prompts: 1
+  group_size: 2
+  lr: 1.0e-5
+  max_turns: 2
+
+rollout:
+  temperature: 0.7
+  max_tokens: 128
+  use_vllm: false
+
+loss:
+  clip_eps: 0.2
+  kl_init_beta: 0.05
+  length_penalty: 0.001
+
+judge:
+  provider: "local"
+  model_id: "Qwen/Qwen2.5-1.5B-Instruct"
+
+logging:
+  project: "a3-smoke"
+  wandb: false

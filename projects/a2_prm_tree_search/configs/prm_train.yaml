@@ -1,0 +1,33 @@
+model:
+  base_id: "Qwen/Qwen2.5-Math-1.5B-Instruct"
+  lora_rank: 16
+  lora_alpha: 32
+  load_4bit: true
+
+data:
+  dataset: "RLHFlow/Math-Shepherd"
+  max_steps: 20
+  max_length: 4096
+  val_split: 0.05
+
+training:
+  epochs: 3
+  batch_size: 8
+  grad_accum: 2
+  lr: 1.0e-5
+  max_grad_norm: 1.0
+  eval_every: 500
+  save_every: 2000
+  seed: 42
+
+loss:
+  bce_with_logits: true
+  label_smoothing: 0.0
+
+logging:
+  project: "a2-prm-train"
+  wandb: false
+
+hf:
+  username: "mitvho09"
+  repo_id: "mitvho09/prm-math-shepherd-mini"

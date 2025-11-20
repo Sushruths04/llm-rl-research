@@ -1,0 +1,57 @@
+model:
+  base_id: "Qwen/Qwen2.5-Math-1.5B"
+  lora_rank: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  load_4bit: true
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+
+data:
+  datasets:
+    - "gsm8k"
+    - "math"
+  total_examples: 13500
+  max_length: 1024
+  held_out_size: 200
+
+training:
+  steps: 2000
+  batch_prompts: 4
+  group_size: 8
+  lr: 5.0e-6
+  grad_accum: 1
+  max_grad_norm: 1.0
+  eval_every: 200
+  save_every: 500
+  seed: 42
+
+rollout:
+  temperature: 1.0
+  top_p: 0.95
+  max_tokens: 1024
+  use_vllm: true
+
+loss:
+  clip_eps: 0.2
+  kl_init_beta: 0.01
+  target_kl: 0.05
+  kl_horizon: 100
+  format_bonus: 0.1
+
+logging:
+  project: "a1-r1-zero-mini"
+  run_name: "grpo-base-2000steps"
+  wandb: true
+  logdir: "runs"
+
+hf:
+  username: "mitvho09"
+  repo_id: "mitvho09/r1-zero-mini-v1"
+  token_env: "HF_TOKEN"

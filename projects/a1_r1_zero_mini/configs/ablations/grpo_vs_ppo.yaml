@@ -1,0 +1,39 @@
+# A1 Ablation: GRPO vs PPO
+# Uses PPO with value head instead of group-relative advantage
+
+model:
+  base_id: "Qwen/Qwen2.5-Math-1.5B"
+  lora_rank: 32
+  lora_alpha: 64
+  load_4bit: true
+
+data:
+  datasets: ["gsm8k", "math"]
+  total_examples: 13500
+  max_length: 1024
+
+training:
+  steps: 2000
+  batch_prompts: 4
+  group_size: 8
+  lr: 5.0e-6
+  max_grad_norm: 1.0
+  eval_every: 200
+  save_every: 500
+
+rollout:
+  temperature: 1.0
+  top_p: 0.95
+  max_tokens: 1024
+  use_vllm: true
+
+loss:
+  clip_eps: 0.2
+  kl_init_beta: 0.01
+  target_kl: 0.05
+  format_bonus: 0.1
+  use_ppo: true  # Use PPO with value head
+
+logging:
+  project: "a1-ablation-ppo"
+  wandb: false

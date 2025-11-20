@@ -1,0 +1,8 @@
+# A1 Ablation: Group Size 4
+
+training:
+  group_size: 4
+
+logging:
+  project: "a1-ablation-g4"
+  wandb: false
