@@ -1,0 +1,31 @@
+# Training Configuration
+# Edit this file to change model, dataset, or hyperparameters
+# Then run: python3 scripts/train.py
+
+# Model settings
+model:
+  base_id: "Qwen/Qwen2.5-0.5B-Instruct"  # HuggingFace model ID
+  lora_r: 32                              # LoRA rank
+  lora_alpha: 64                          # LoRA alpha
+
+# Training settings
+training:
+  steps: 2000                             # Total training steps
+  batch_size: 4                           # Batch size (gradient accumulation)
+  learning_rate: 2.0e-5                   # Peak learning rate
+  warmup_steps: 100                       # Warmup steps
+  max_length: 768                         # Max sequence length (tokens)
+  checkpoint_dir: "checkpoints/a1_sft_cot_improved"  # Where to save checkpoints
+  resume_from: null                       # Path to resume from (null = fresh start)
+
+# Data settings
+data:
+  dataset: "gsm8k"                        # "gsm8k", "math", or "custom"
+  custom_path: null                       # Path to custom JSON data (if dataset=custom)
+  format_instruction: "\n\nSolve the problem step by step. Put your final answer in \\boxed{}."
+
+# Evaluation settings
+eval:
+  eval_every: 100                         # Evaluate every N steps
+  eval_size: 50                           # Number of eval samples
+  save_every: 200                         # Save checkpoint every N steps

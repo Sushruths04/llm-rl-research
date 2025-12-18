@@ -1,229 +1,281 @@
-"""A1 R1-Zero-Mini GRPO training script."""
-
-import argparse
-import json
+#!/usr/bin/env python3
+"""SFT training script for Qwen2.5 on math reasoning with \\boxed{} supervision."""
 import os
-import sys
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+
+import sys, gc, time, json, math, torch, yaml
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
-# Add project root to path
-PROJECT_ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(PROJECT_ROOT.parent.parent))
+from shared import load_config, set_seed
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig, AutoTokenizer
+from peft import LoraConfig, get_peft_model
+from datasets import load_dataset
+from projects.a1_r1_zero_mini.src.reward import extract_boxed, normalize_answer
 
-import torch
+config_path = Path(__file__).parent.parent / "configs" / "training_config.yaml"
+with open(config_path) as f:
+    cfg = yaml.safe_load(f)
 
-from shared import load_config, merge_configs, DualLogger, set_seed
-from shared.config import parse_dotted_override
-from shared.distributed import get_accelerator
+print(f"Loaded config from {config_path}")
+print(f"Model: {cfg['model']['base_id']}")
+print(f"Dataset: {cfg['data']['dataset']}")
+print(f"Steps: {cfg['training']['steps']}")
+print()
 
+set_seed(42)
+device = torch.device("cuda")
 
-def _to_namespace(d):
-    from types import SimpleNamespace
-    result = {}
-    for key, value in d.items():
-        if isinstance(value, dict):
-            result[key] = _to_namespace(value)
-        elif isinstance(value, list):
-            result[key] = [_to_namespace(item) if isinstance(item, dict) else item for item in value]
-        else:
-            result[key] = value
-    return SimpleNamespace(**result)
+model_id = cfg["model"]["base_id"]
+lora_r = cfg["model"]["lora_r"]
+lora_alpha = cfg["model"]["lora_alpha"]
 
+steps = cfg["training"]["steps"]
+batch_size = cfg["training"]["batch_size"]
+lr = cfg["training"]["learning_rate"]
+warmup_steps = cfg["training"]["warmup_steps"]
+max_length = cfg["training"]["max_length"]
+checkpoint_dir = cfg["training"]["checkpoint_dir"]
+resume_from = cfg["training"].get("resume_from", None)
 
-def main():
-    parser = argparse.ArgumentParser(description="Train R1-Zero-Mini with GRPO")
-    parser.add_argument("--config", required=True, help="Path to YAML config")
-    parser.add_argument("--override", action="append", default=[],
-                        help="Dotted override (e.g., training.lr=1e-5)")
-    parser.add_argument("--resume_from", default=None,
-                        help="Path to checkpoint to resume from")
+eval_every = cfg["eval"]["eval_every"]
+eval_size = cfg["eval"]["eval_size"]
+save_every = cfg["eval"]["save_every"]
 
-    args = parser.parse_args()
+format_instruction = cfg["data"]["format_instruction"]
+dataset_name = cfg["data"]["dataset"]
 
-    cfg = load_config(args.config)
-    for override_str in args.override:
-        override_dict = parse_dotted_override(override_str)
-        cfg_dict = json.loads(json.dumps(cfg.__dict__, default=lambda o: o.__dict__))
-        cfg_dict = merge_configs(cfg_dict, override_dict)
-        cfg = _to_namespace(cfg_dict)
+print("Loading tokenizer...")
+sys.stdout.flush()
+tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
+if tok.pad_token is None: tok.pad_token = tok.eos_token
 
-    hf_token = os.environ.get("HF_TOKEN")
-    if not hf_token:
-        raise ValueError("HF_TOKEN environment variable not set")
+print(f"Loading {dataset_name} data...")
+sys.stdout.flush()
 
-    set_seed(cfg.training.seed)
+if dataset_name == "gsm8k":
+    ds = load_dataset("openai/gsm8k", "main", split="train")
+    sft_data = []
+    for item in ds:
+        question = item["question"]
+        full_answer = item["answer"]
+        parts = full_answer.rsplit("####", 1)
+        reasoning = parts[0].strip()
+        answer = parts[1].strip() if len(parts) > 1 else ""
+        boxed_response = f"{reasoning}\n\nThe answer is \\boxed{{{answer}}}."
+        sft_data.append({
+            "prompt": question + format_instruction,
+            "response": boxed_response,
+            "answer": answer,
+        })
 
-    print(f"model={cfg.model.base_id}, lora_rank={cfg.model.lora_rank}, "
-          f"steps={cfg.training.steps}, batch={cfg.training.batch_prompts}, "
-          f"group_size={cfg.training.group_size}, lr={cfg.training.lr}")
+    test_ds = load_dataset("openai/gsm8k", "main", split="test")
+    held_out = []
+    for i in range(min(eval_size, len(test_ds))):
+        item = test_ds[i]
+        held_out.append({
+            "prompt": item["question"] + format_instruction,
+            "answer": item["answer"].split("####")[-1].strip()
+        })
 
-    logger = DualLogger(
-        project=cfg.logging.project,
-        run_name=getattr(cfg.logging, "run_name", "default"),
-        config=cfg.__dict__,
-        use_wandb=getattr(cfg.logging, "wandb", False),
-        use_tb=True,
-        logdir=getattr(cfg.logging, "logdir", "runs"),
-    )
+elif dataset_name == "math":
+    ds = load_dataset("hendrycks/competition_math", split="train")
+    sft_data = []
+    for item in ds:
+        question = item["problem"]
+        solution = item["solution"]
+        import re
+        pattern = r"\\boxed\{((?:[^{}]|\{[^{}]*\})*)\}"
+        match = re.search(pattern, solution)
+        answer = match.group(1).strip() if match else solution.strip()
+        sft_data.append({
+            "prompt": question + format_instruction,
+            "response": solution,
+            "answer": answer,
+        })
 
-    accelerator = get_accelerator(
-        mixed_precision="no",  # 4-bit models handle their own precision
-    )
+    test_ds = load_dataset("hendrycks/competition_math", split="test")
+    held_out = []
+    for i in range(min(eval_size, len(test_ds))):
+        item = test_ds[i]
+        match = re.search(pattern, item["solution"])
+        answer = match.group(1).strip() if match else item["solution"].strip()
+        held_out.append({
+            "prompt": item["problem"] + format_instruction,
+            "answer": answer
+        })
 
-    print("loading datasets...")
-    from projects.a1_r1_zero_mini.src.data import create_datasets
+elif dataset_name == "custom":
+    custom_path = cfg["data"]["custom_path"]
+    with open(custom_path) as f:
+        raw_data = json.load(f)
+    sft_data = []
+    for item in raw_data:
+        sft_data.append({
+            "prompt": item["question"] + format_instruction,
+            "response": f"The answer is \\boxed{{{item['answer']}}}.",
+            "answer": item["answer"],
+        })
+    held_out = sft_data[:eval_size]
 
-    if getattr(cfg.data, "n_train", None) is not None and cfg.data.n_train < 100:
-        # Smoke test: create dummy data
-        print("  Smoke test mode — using dummy data")
-        train_prompts = [
-            f"What is {i} + {i}? Think step by step."
-            for i in range(cfg.data.n_train)
-        ]
-        train_answers = [str(2 * i) for i in range(cfg.data.n_train)]
-        held_out = []
-    else:
-        print("  Loading GSM8K and MATH datasets...")
-        # Load tokenizer first for prompt formatting
-        from projects.a1_r1_zero_mini.src.model_setup import get_tokenizer
-        tokenizer = get_tokenizer(cfg.model.base_id)
+else:
+    raise ValueError(f"Unknown dataset: {dataset_name}")
 
-        train_prompts, train_answers, held_out = create_datasets(
-            datasets=getattr(cfg.data, "datasets", ["gsm8k", "math"]),
-            total_examples=getattr(cfg.data, "total_examples", 13500),
-            max_length=getattr(cfg.data, "max_length", 1024),
-            held_out_size=getattr(cfg.data, "held_out_size", 200),
-            seed=cfg.training.seed,
-            tokenizer=tokenizer,
-        )
-        print(f"  Train: {len(train_prompts)} examples")
-        print(f"  Held-out: {len(held_out)} examples")
+print(f"Train: {len(sft_data)}, Eval: {len(held_out)}")
+sys.stdout.flush()
 
-    print("loading models...")
-    from projects.a1_r1_zero_mini.src.model_setup import (
-        load_policy_model,
-        load_reference_model,
-        get_tokenizer,
-    )
+bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+    bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True)
 
-    policy_model, tokenizer = load_policy_model(cfg)
-    ref_model = load_reference_model(cfg)
+print(f"Loading model: {model_id}...")
+sys.stdout.flush()
 
-    print("initializing rollout engine...")
-    from projects.a1_r1_zero_mini.src.generate import VLLMRollout
+if resume_from:
+    from peft import PeftModel
+    print(f"  Resuming from: {resume_from}")
+    base_model = AutoModelForCausalLM.from_pretrained(model_id, quantization_config=bnb,
+        torch_dtype=torch.bfloat16, device_map="cuda", trust_remote_code=True)
+    model = PeftModel.from_pretrained(base_model, resume_from)
+    model = model.merge_and_unload()
+    # Re-apply LoRA on top of the merged weights for continued training
+    lora = LoraConfig(r=lora_r, lora_alpha=lora_alpha,
+        target_modules=["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"],
+        task_type="CAUSAL_LM")
+    model = get_peft_model(model, lora)
+else:
+    model = AutoModelForCausalLM.from_pretrained(model_id, quantization_config=bnb,
+        torch_dtype=torch.bfloat16, device_map="cuda", trust_remote_code=True)
+    lora = LoraConfig(r=lora_r, lora_alpha=lora_alpha,
+        target_modules=["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"],
+        task_type="CAUSAL_LM")
+    model = get_peft_model(model, lora)
 
-    rollout_engine = VLLMRollout(
-        base_model_id=cfg.model.base_id,
-        adapter_path=None,
-        max_tokens=cfg.rollout.max_tokens,
-        temperature=cfg.rollout.temperature,
-        top_p=cfg.rollout.top_p,
-        use_vllm=getattr(cfg.rollout, "use_vllm", True),
-    )
-    print(f"  rollout engine ready (vLLM={rollout_engine.use_vllm})")
+model.enable_input_require_grads()
+model.gradient_checkpointing_enable()
+model.train()
+print(f"  GPU: {torch.cuda.memory_allocated()/1e9:.2f} GB")
+sys.stdout.flush()
 
-    from projects.a1_r1_zero_mini.src.reward import compute_reward
-    from projects.a1_r1_zero_mini.src.kl_controller import AdaptiveKLController
+opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr)
 
-    kl_ctrl = AdaptiveKLController(
-        init_beta=cfg.loss.kl_init_beta,
-        target_kl=cfg.loss.target_kl,
-        horizon=getattr(cfg.loss, "kl_horizon", 100),
-    )
-    print(f"  kl_controller: beta={kl_ctrl.value}, target={cfg.loss.target_kl}")
+def get_lr(step):
+    if step < warmup_steps:
+        return lr * (step + 1) / warmup_steps
+    progress = (step - warmup_steps) / (steps - warmup_steps)
+    return lr * 0.5 * (1.0 + math.cos(math.pi * progress))
 
-    from projects.a1_r1_zero_mini.src.grpo_trainer import GRPOTrainer
+def tokenize_sample(prompt, response):
+    full_text = prompt + "\n" + response
+    tokens = tok(full_text, return_tensors="pt", truncation=True, max_length=max_length)
+    prompt_tokens = tok(prompt, return_tensors="pt", truncation=True, max_length=max_length)
+    prompt_len = prompt_tokens["input_ids"].shape[1]
+    labels = tokens["input_ids"].clone()
+    labels[0, :prompt_len] = -100
+    return {
+        "input_ids": tokens["input_ids"].to(device),
+        "attention_mask": tokens["attention_mask"].to(device),
+        "labels": labels.to(device),
+    }
 
-    trainer = GRPOTrainer(
-        policy_model=policy_model,
-        ref_model=ref_model,
-        tokenizer=tokenizer,
-        rollout_engine=rollout_engine,
-        reward_fn=compute_reward,
-        kl_controller=kl_ctrl,
-        config=cfg,
-        accelerator=accelerator,
-    )
+def evaluate(model, held_out, n=eval_size):
+    model.eval()
+    correct = 0
+    format_count = 0
+    for item in held_out[:n]:
+        inp = tok(item["prompt"], return_tensors="pt").to(device)
+        with torch.no_grad():
+            out = model.generate(**inp, max_new_tokens=256, do_sample=False, pad_token_id=tok.pad_token_id)
+        gen = tok.decode(out[0][inp["input_ids"].shape[1]:], skip_special_tokens=True)
+        del inp, out
+        extracted = extract_boxed(gen)
+        if extracted is not None:
+            format_count += 1
+            if normalize_answer(extracted) == normalize_answer(item["answer"]):
+                correct += 1
+    model.train()
+    return correct, format_count
 
-    train_dataset = [
-        {"prompt": p, "answer": a}
-        for p, a in zip(train_prompts, train_answers)
-    ]
+metrics = {"steps": [], "losses": [], "eval_scores": [], "learning_rates": []}
+best_acc = 0
+best_step = 0
 
-    print(f"starting training: {cfg.training.steps} steps")
+print(f"\nTraining {steps} steps...")
+sys.stdout.flush()
+t_start = time.time()
 
-    batch_size = cfg.training.batch_prompts
-    eval_every = cfg.training.eval_every
-    save_every = cfg.training.save_every
+for step in range(1, steps + 1):
+    current_lr = get_lr(step)
+    for pg in opt.param_groups:
+        pg["lr"] = current_lr
 
-    for step in range(1, cfg.training.steps + 1):
-        batch_indices = torch.randint(0, len(train_dataset), (batch_size,)).tolist()
-        batch = [train_dataset[i] for i in batch_indices]
+    batch_idx = torch.randint(0, len(sft_data), (batch_size,)).tolist()
+    batch = [sft_data[idx] for idx in batch_idx]
 
-        metrics = trainer.train_step(batch)
+    total_loss = 0.0
+    for item in batch:
+        sample = tokenize_sample(item["prompt"], item["response"])
+        outputs = model(**sample)
+        total_loss += outputs.loss
+        del sample, outputs
 
-        if step % 10 == 0:
-            logger.log(metrics, step=step)
-            if step % 50 == 0:
-                print(f"Step {step}/{cfg.training.steps}: "
-                      f"loss={metrics.get('train/loss', 0):.4f}, "
-                      f"reward={metrics.get('train/mean_reward', 0):.3f}, "
-                      f"kl={metrics.get('train/kl_div', 0):.4f}, "
-                      f"cot_len={metrics.get('train/mean_cot_length', 0):.0f}")
+    total_loss /= batch_size
+    opt.zero_grad()
+    total_loss.backward()
+    torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0)
+    opt.step()
 
-        if held_out and step % eval_every == 0:
-            print(f"\n  [Eval] Step {step}...")
-            # Quick eval on held-out set
-            eval_prompts = [item["prompt"] for item in held_out[:20]]
-            eval_answers = [item["answer"] for item in held_out[:20]]
-            eval_gens = rollout_engine.generate(eval_prompts, n=1)
+    gc.collect()
+    torch.cuda.empty_cache()
 
-            correct = 0
-            for i, gens in enumerate(eval_gens):
-                gen = gens[0]
-                from projects.a1_r1_zero_mini.src.reward import extract_boxed, normalize_answer
-                extracted = extract_boxed(gen)
-                if extracted and normalize_answer(extracted) == normalize_answer(eval_answers[i]):
-                    correct += 1
+    metrics["steps"].append(step)
+    metrics["losses"].append(total_loss.item())
+    metrics["learning_rates"].append(current_lr)
 
-            eval_acc = correct / max(len(eval_answers), 1)
-            logger.log({"eval/held_out_accuracy": eval_acc}, step=step)
-            print(f"  Held-out accuracy: {eval_acc:.2%}")
+    if step % 10 == 0:
+        elapsed = time.time() - t_start
+        eta = elapsed / step * (steps - step)
+        print(f"Step {step}/{steps}: loss={total_loss.item():.4f} lr={current_lr:.2e} "
+              f"gpu={torch.cuda.memory_allocated()/1e9:.2f}GB time={elapsed:.0f}s eta={eta:.0f}s")
+        sys.stdout.flush()
 
-        if step % save_every == 0:
-            ckpt_path = f"checkpoints/a1/step_{step}"
-            trainer.save_checkpoint(ckpt_path)
-            # Also save LoRA adapter
-            from projects.a1_r1_zero_mini.src.model_setup import save_adapter
-            adapter_path = f"checkpoints/a1/adapter_step_{step}"
-            save_adapter(policy_model, adapter_path)
-            # Reload adapter in rollout engine
-            rollout_engine.reload_adapter(adapter_path)
-            print(f"  Checkpoint saved: {ckpt_path}")
+    if step % eval_every == 0 and held_out:
+        print(f"  Evaluating...")
+        sys.stdout.flush()
+        c, f = evaluate(model, held_out, eval_size)
+        acc = c / eval_size
+        metrics["eval_scores"].append({"step": step, "correct": c, "format": f, "total": eval_size, "accuracy": acc})
+        print(f"  Eval: {c}/{eval_size} correct ({acc:.1%}), {f}/{eval_size} with format")
 
-    print("training complete")
+        if acc > best_acc:
+            best_acc = acc
+            best_step = step
+            best_path = f"{checkpoint_dir}/best/adapter"
+            model.save_pretrained(best_path)
+            print(f"  ** New best model saved (acc={acc:.1%}) **")
+        sys.stdout.flush()
 
-    final_ckpt = "checkpoints/a1/final"
-    trainer.save_checkpoint(final_ckpt)
-    from projects.a1_r1_zero_mini.src.model_setup import save_adapter
-    save_adapter(policy_model, final_ckpt + "/adapter")
+    if step % save_every == 0:
+        ckpt_path = f"{checkpoint_dir}/adapter_step_{step}"
+        model.save_pretrained(ckpt_path)
+        print(f"  Saved checkpoint to {ckpt_path}")
+        sys.stdout.flush()
 
-    print("pushing adapter to HF Hub...")
-    from huggingface_hub import login
-    login(token=hf_token)
-    from shared import push_ckpt
+print(f"\nFinal evaluation...")
+sys.stdout.flush()
+c, f = evaluate(model, held_out, eval_size)
+acc = c / eval_size
+metrics["eval_scores"].append({"step": "final", "correct": c, "format": f, "total": eval_size, "accuracy": acc})
+print(f"  Final: {c}/{eval_size} correct ({acc:.1%}), {f}/{eval_size} with format")
+sys.stdout.flush()
 
-    url = push_ckpt(
-        local_path=final_ckpt + "/adapter",
-        repo_id=cfg.hf.repo_id,
-        repo_type="model",
-        commit_message="A1 R1-Zero-Mini final adapter",
-    )
-    print(f"Adapter pushed to: {url}")
+final_path = f"{checkpoint_dir}/final/adapter"
+model.save_pretrained(final_path)
+print(f"\nDONE! Total time: {time.time()-t_start:.0f}s")
+print(f"Final adapter saved to {final_path}")
+print(f"Best model: step {best_step} with accuracy {best_acc:.1%}")
 
-    logger.close()
-    print("\nDone!")
-
-
-if __name__ == "__main__":
-    main()
+metrics_path = Path(f"{checkpoint_dir}/training_metrics.json")
+metrics_path.parent.mkdir(parents=True, exist_ok=True)
+with open(metrics_path, "w") as f:
+    json.dump(metrics, f, indent=2)
+print(f"Metrics saved to {metrics_path}")
