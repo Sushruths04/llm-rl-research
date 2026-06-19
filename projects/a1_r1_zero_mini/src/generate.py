@@ -1,10 +1,44 @@
-"""vLLM-based rollout engine with dynamic LoRA adapter loading."""
+"""
+projects/a1-r1-zero-mini/src/generate.py — vLLM-based rollout engine.
+
+Provides VLLMRollout class for fast generation using vLLM with
+dynamic LoRA adapter loading.
+
+Usage:
+    from projects.a1_r1_zero_mini.src.generate import VLLMRollout
+
+    engine = VLLMRollout(
+        base_model_id="Qwen/Qwen2.5-Math-1.5B",
+        adapter_path=None,  # or path to LoRA adapter
+        max_tokens=1024,
+        temperature=1.0,
+    )
+
+    # Generate G responses per prompt
+    generations = engine.generate(prompts, n=8)
+    # generations: list of lists, shape [B][G] = response string
+
+    # Reload adapter after training update
+    engine.reload_adapter("checkpoints/step_500")
+"""
 
 from typing import Optional
 
 
 class VLLMRollout:
-    """vLLM generation engine; swaps LoRA adapters via LoRARequest without engine restart."""
+    """
+    vLLM-based generation engine with dynamic LoRA adapter loading.
+
+    Uses vLLM's LoRARequest to swap adapters without restarting the engine.
+
+    Args:
+        base_model_id: HuggingFace model ID for the base model.
+        adapter_path: Path to LoRA adapter directory (optional).
+        max_tokens: Maximum tokens to generate.
+        temperature: Sampling temperature.
+        top_p: Nucleus sampling threshold.
+        gpu_memory_utilization: Fraction of GPU memory for vLLM.
+    """
 
     def __init__(
         self,
@@ -94,7 +128,14 @@ class VLLMRollout:
         self.model.eval()
 
     def reload_adapter(self, adapter_path: str) -> None:
-        """Reload LoRA adapter without restarting the engine."""
+        """
+        Reload LoRA adapter without restarting the engine.
+
+        Uses vLLM's LoRARequest to swap adapters dynamically.
+
+        Args:
+            adapter_path: Path to new LoRA adapter directory.
+        """
         self.adapter_path = adapter_path
         self._lora_counter += 1
 
@@ -107,7 +148,16 @@ class VLLMRollout:
             self.model = PeftModel.from_pretrained(self.model, adapter_path)
 
     def generate(self, prompts: list[str], n: int = 1) -> list[list[str]]:
-        """Generate n responses per prompt; returns generations[b][g]."""
+        """
+        Generate n responses per prompt.
+
+        Args:
+            prompts: List of B prompt strings.
+            n: Number of generations per prompt (group size).
+
+        Returns:
+            List of lists: generations[b][g] = g-th response for b-th prompt.
+        """
         if self.use_vllm:
             return self._generate_vllm(prompts, n)
         else:
@@ -115,10 +165,12 @@ class VLLMRollout:
 
     def _generate_vllm(self, prompts: list[str], n: int) -> list[list[str]]:
         """Generate using vLLM engine."""
+        # Expand prompts: each prompt repeated n times
         expanded_prompts = []
         for prompt in prompts:
             expanded_prompts.extend([prompt] * n)
 
+        # Create LoRA request if adapter is available
         lora_request = None
         if self.adapter_path is not None:
             lora_request = self.LoRARequest(
@@ -127,6 +179,7 @@ class VLLMRollout:
                 lora_path=self.adapter_path,
             )
 
+        # Generate
         outputs = self.llm.generate(
             expanded_prompts,
             self.sampling_params,
@@ -134,8 +187,10 @@ class VLLMRollout:
             use_tqdm=False,
         )
 
+        # Parse outputs
         responses = [output.outputs[0].text for output in outputs]
 
+        # Reshape: [B*n] -> [B][n]
         B = len(prompts)
         generations = []
         for b in range(B):
@@ -163,6 +218,7 @@ class VLLMRollout:
                         pad_token_id=self.tokenizer.pad_token_id,
                     )
 
+                # Decode only the generated tokens
                 response = self.tokenizer.decode(
                     outputs[0][inputs["input_ids"].shape[1]:],
                     skip_special_tokens=True,

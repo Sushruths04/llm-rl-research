@@ -1,4 +1,14 @@
-"""Greedy baseline on MATH-500 (no search); establishes the floor for PRM+search comparisons."""
+"""
+projects/a2-prm-tree-search/eval/math500_greedy.py — Baseline: single-shot greedy CoT.
+
+Evaluates the base model on MATH-500 with greedy generation (no search).
+This is the baseline that PRM+search must beat by ≥5 points.
+
+Usage:
+    python -m projects.a2_prm_tree_search.eval.math500_greedy \
+        --model_path checkpoints/a2/prm_final \
+        --output results/a2-prm-tree-search/math500_greedy.json
+"""
 
 import argparse
 import json

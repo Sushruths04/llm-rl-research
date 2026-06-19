@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""SFT training script for Qwen2.5 on math reasoning with \\boxed{} supervision."""
+"""Plug-and-play SFT training script.
+
+Usage:
+    1. Edit configs/training_config.yaml
+    2. Run: python3 scripts/train.py
+"""
 import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
@@ -13,6 +18,7 @@ from peft import LoraConfig, get_peft_model
 from datasets import load_dataset
 from projects.a1_r1_zero_mini.src.reward import extract_boxed, normalize_answer
 
+# Load config
 config_path = Path(__file__).parent.parent / "configs" / "training_config.yaml"
 with open(config_path) as f:
     cfg = yaml.safe_load(f)
@@ -26,6 +32,7 @@ print()
 set_seed(42)
 device = torch.device("cuda")
 
+# Extract config values
 model_id = cfg["model"]["base_id"]
 lora_r = cfg["model"]["lora_r"]
 lora_alpha = cfg["model"]["lora_alpha"]
@@ -45,11 +52,13 @@ save_every = cfg["eval"]["save_every"]
 format_instruction = cfg["data"]["format_instruction"]
 dataset_name = cfg["data"]["dataset"]
 
+# Load tokenizer
 print("Loading tokenizer...")
 sys.stdout.flush()
 tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
 if tok.pad_token is None: tok.pad_token = tok.eos_token
 
+# Load data
 print(f"Loading {dataset_name} data...")
 sys.stdout.flush()
 
@@ -68,7 +77,8 @@ if dataset_name == "gsm8k":
             "response": boxed_response,
             "answer": answer,
         })
-
+    
+    # Held-out eval set
     test_ds = load_dataset("openai/gsm8k", "main", split="test")
     held_out = []
     for i in range(min(eval_size, len(test_ds))):
@@ -93,7 +103,7 @@ elif dataset_name == "math":
             "response": solution,
             "answer": answer,
         })
-
+    
     test_ds = load_dataset("hendrycks/competition_math", split="test")
     held_out = []
     for i in range(min(eval_size, len(test_ds))):
@@ -124,6 +134,7 @@ else:
 print(f"Train: {len(sft_data)}, Eval: {len(held_out)}")
 sys.stdout.flush()
 
+# Load model
 bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
     bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True)
 
@@ -137,9 +148,9 @@ if resume_from:
         torch_dtype=torch.bfloat16, device_map="cuda", trust_remote_code=True)
     model = PeftModel.from_pretrained(base_model, resume_from)
     model = model.merge_and_unload()
-    # Re-apply LoRA on top of the merged weights for continued training
-    lora = LoraConfig(r=lora_r, lora_alpha=lora_alpha,
-        target_modules=["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"],
+    # Re-wrap with new LoRA
+    lora = LoraConfig(r=lora_r, lora_alpha=lora_alpha, 
+        target_modules=["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"], 
         task_type="CAUSAL_LM")
     model = get_peft_model(model, lora)
 else:
@@ -245,7 +256,7 @@ for step in range(1, steps + 1):
         acc = c / eval_size
         metrics["eval_scores"].append({"step": step, "correct": c, "format": f, "total": eval_size, "accuracy": acc})
         print(f"  Eval: {c}/{eval_size} correct ({acc:.1%}), {f}/{eval_size} with format")
-
+        
         if acc > best_acc:
             best_acc = acc
             best_step = step

@@ -1,4 +1,14 @@
-"""Unit tests for extract_boxed, normalize_answer, and compute_reward."""
+"""
+projects/a1-r1-zero-mini/tests/test_reward.py — Unit tests for reward function.
+
+Tests:
+- extract_boxed: nested braces, multiple boxes, no box, empty box
+- normalize_answer: fractions, \text{}, decimals, spaces, LaTeX commands
+- compute_reward: correct match, wrong answer, format bonus, no box
+
+Run:
+    pytest projects/a1-r1-zero-mini/tests/test_reward.py -v
+"""
 
 import sys
 from pathlib import Path

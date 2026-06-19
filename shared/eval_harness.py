@@ -1,4 +1,35 @@
-"""Benchmark registry and CLI for running evaluations, writing results as JSON."""
+"""
+shared/eval_harness.py — Unified evaluation entry point with registry pattern.
+
+Provides a registry for evaluation benchmarks and a CLI entry point
+for running evaluations. Results are written as JSON following a
+standardized schema.
+
+Usage:
+    # Register an eval benchmark
+    from shared.eval_harness import register_eval
+
+    @register_eval("gsm8k")
+    def eval_gsm8k(model, tokenizer, **kwargs):
+        # ... evaluation logic ...
+        return {"accuracy": 0.62, "n_samples": 1319}
+
+    # CLI:
+    # python -m shared.eval_harness --project a1-r1-zero-mini \
+    #     --benchmark gsm8k --checkpoint checkpoints/final \
+    #     --output results/a1-r1-zero-mini/gsm8k.json
+
+Result JSON schema:
+{
+    "project": "a1-r1-zero-mini",
+    "benchmark": "gsm8k",
+    "checkpoint": "checkpoints/final",
+    "timestamp": "2026-05-18T12:00:00Z",
+    "metrics": {"accuracy": 0.62, "n_samples": 1319},
+    "baselines": {"qwen-base": 0.50},
+    "hyperparams": {"lr": 5e-6, "group_size": 8}
+}
+"""
 
 import argparse
 import json
@@ -10,7 +41,17 @@ EVAL_REGISTRY: dict[str, Callable] = {}
 
 
 def register_eval(name: str):
-    """Decorator to register an evaluation function in the global registry."""
+    """
+    Decorator to register an evaluation function in the global registry.
+
+    Args:
+        name: Unique name for the benchmark (e.g., "gsm8k", "math500").
+
+    Usage:
+        @register_eval("gsm8k")
+        def eval_gsm8k(model, tokenizer, **kwargs):
+            return {"accuracy": 0.62, "n_samples": 1319}
+    """
 
     def decorator(fn: Callable) -> Callable:
         EVAL_REGISTRY[name] = fn
@@ -28,7 +69,24 @@ def run_eval(
     hyperparams: dict[str, Any] | None = None,
     **kwargs,
 ) -> dict:
-    """Run a registered benchmark and write results to JSON."""
+    """
+    Run a registered evaluation benchmark and write results to JSON.
+
+    Args:
+        benchmark: Name of the registered benchmark.
+        project: Project identifier (e.g., "a1-r1-zero-mini").
+        checkpoint: Path or HF repo ID of the checkpoint being evaluated.
+        output: Path to write the results JSON file.
+        baselines: Dict of baseline_name -> score for comparison.
+        hyperparams: Dict of hyperparameter values for the run.
+        **kwargs: Additional arguments passed to the eval function.
+
+    Returns:
+        The complete result dict.
+
+    Raises:
+        ValueError: If the benchmark is not registered.
+    """
     if benchmark not in EVAL_REGISTRY:
         available = ", ".join(sorted(EVAL_REGISTRY.keys()))
         raise ValueError(

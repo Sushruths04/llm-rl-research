@@ -1,34 +1,18 @@
-# Model checkpoints and training artifacts
-checkpoints*/
+__pycache__/
+*.pyc
+.venv/
+venv/
+wandb/
 runs/
+checkpoints/
 *.pt
-*.pth
 *.bin
 *.safetensors
-*.ckpt
-
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.eggs/
-dist/
-build/
-*.egg
-
-# Env
-.env
-.env.*
-*.env
-
-# Tools
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.DS_Store
-*.log
-wandb/
-mlruns/
-
-# Jupyter
 .ipynb_checkpoints/
+data/
+results/*/
+!results/.gitkeep
+.env
+checkpoints.legacy/
+.pytest_cache/
+*.egg-info/

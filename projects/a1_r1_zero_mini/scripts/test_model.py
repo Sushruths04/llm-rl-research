@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a trained adapter on simple math problems.
+"""Test any trained model on custom problems.
 
 Usage:
     python3 scripts/test_model.py                           # Uses best checkpoint from config
@@ -18,10 +18,11 @@ from peft import PeftModel
 from projects.a1_r1_zero_mini.src.reward import extract_boxed, normalize_answer
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--checkpoint", type=str, default=None)
-parser.add_argument("--config", type=str, default=None)
+parser.add_argument("--checkpoint", type=str, default=None, help="Path to adapter checkpoint")
+parser.add_argument("--config", type=str, default=None, help="Path to training config")
 args = parser.parse_args()
 
+# Load config to get model ID
 config_path = Path(args.config) if args.config else Path(__file__).parent.parent / "configs" / "training_config.yaml"
 with open(config_path) as f:
     cfg = yaml.safe_load(f)
@@ -58,6 +59,7 @@ def ask(question):
     extracted = extract_boxed(gen)
     return gen, extracted
 
+# Test problems
 problems = [
     ("If a pizza is cut into 8 slices and you eat 3 slices, how many slices are left?", "5"),
     ("A store sells apples for $2 each. If you buy 5 apples, how much do you pay?", "10"),

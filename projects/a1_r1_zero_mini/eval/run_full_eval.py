@@ -1,4 +1,23 @@
-"""Full evaluation on GSM8K, MATH-500, and AIME-2024 reporting pass@1 and maj@8."""
+"""
+projects/a1-r1-zero-mini/eval/run_full_eval.py — Full evaluation on three benchmarks.
+
+Evaluates a trained (or base) checkpoint on:
+  - GSM8K test split (1319 problems)
+  - MATH-500 (OpenAI subset, 500 problems)
+  - AIME-2024 (30 problems)
+
+Reports pass@1 (greedy) and maj@8 (8-sample majority vote) for each benchmark.
+
+Usage:
+    python -m projects.a1_r1_zero_mini.eval.run_full_eval \
+        --model_path checkpoints/a1/final/adapter \
+        --output results/eval_full.json
+
+    # Base model (no adapter):
+    python -m projects.a1_r1_zero_mini.eval.run_full_eval \
+        --model_path None \
+        --output results/eval_base.json
+"""
 
 import argparse
 import json
@@ -135,10 +154,12 @@ def eval_gsm8k(model, tokenizer, n_maj: int = 8) -> dict:
     n = len(prompts)
 
     for i in range(n):
+        # pass@1
         gen1 = generate_pass1(model, tokenizer, prompts[i])
         if check_answer(gen1, gold_answers[i]):
             pass1_correct += 1
 
+        # maj@N
         gens = generate_n(model, tokenizer, prompts[i], n=n_maj)
         preds = [extract_boxed(g) for g in gens]
         valid_preds = [normalize_answer(p) for p in preds if p is not None]
@@ -262,11 +283,14 @@ def run_full_eval(
     with open(output_path, "w") as f:
         json.dump(results, f, indent=2)
 
+    print("\n" + "=" * 60)
+    print("Full Evaluation Summary")
+    print("=" * 60)
     print(f"{'Benchmark':<15} {'pass@1':<12} {f'maj@{n_maj}':<12}")
     print("-" * 39)
     for r in results:
         print(f"{r['benchmark']:<15} {r['pass@1']:<12.2%} {r[f'maj@{n_maj}']:<12.2%}")
-    print(f"saved to: {output_path}")
+    print(f"\nResults saved to: {output_path}")
 
     return results
 

@@ -1,4 +1,13 @@
-"""Run GSM8K, MATH-500, and AIME 2024 evaluations and write combined results JSON."""
+"""
+projects/a1-r1-zero-mini/eval/run_all.py — Run all A1 evaluations.
+
+Runs GSM8K, MATH-500, and AIME 2024 evaluations and writes combined results.
+
+Usage:
+    python -m projects.a1_r1_zero_mini.eval.run_all \
+        --model_path checkpoints/a1/final/adapter \
+        --output results/a1-r1-zero-mini/
+"""
 
 import argparse
 import json
@@ -21,7 +30,10 @@ def run_all_evals(
 
     results = {}
 
-    print("GSM8K...")
+    # GSM8K
+    print("\n" + "=" * 60)
+    print("GSM8K Evaluation")
+    print("=" * 60)
     gsm8k_result = evaluate_gsm8k(
         model_path=model_path,
         base_model_id=base_model,
@@ -33,7 +45,10 @@ def run_all_evals(
         "mean_cot_length": gsm8k_result["mean_cot_length"],
     }
 
-    print("MATH-500...")
+    # MATH-500
+    print("\n" + "=" * 60)
+    print("MATH-500 Evaluation")
+    print("=" * 60)
     math500_result = evaluate_math500(
         model_path=model_path,
         base_model_id=base_model,
@@ -45,7 +60,10 @@ def run_all_evals(
         "level_accuracy": math500_result["level_accuracy"],
     }
 
-    print("AIME 2024...")
+    # AIME 2024
+    print("\n" + "=" * 60)
+    print("AIME 2024 Evaluation")
+    print("=" * 60)
     aime_result = evaluate_aime2024(
         model_path=model_path,
         base_model_id=base_model,
@@ -56,6 +74,7 @@ def run_all_evals(
         "correct": aime_result["correct"],
     }
 
+    # Save combined results
     output_path = Path(output_dir) / "eval.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -78,6 +97,10 @@ def run_all_evals(
     with open(output_path, "w") as f:
         json.dump(combined, f, indent=2)
 
+    # Print summary
+    print("\n" + "=" * 60)
+    print("A1 R1-Zero-Mini — Evaluation Summary")
+    print("=" * 60)
     print(f"{'Benchmark':<15} {'Accuracy':<12} {'Correct':<12} {'Target':<12}")
     print("-" * 51)
     print(f"{'GSM8K':<15} {results['gsm8k']['accuracy']:<12.2%} "

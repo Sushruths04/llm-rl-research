@@ -1,4 +1,13 @@
-"""CPU smoke test for A3: 3-turn RLAIF pipeline (answer→critique→revise→GRPO) with distilgpt2."""
+"""
+projects/a3-rlaif-constitutional/scripts/smoke_cpu.py — CPU smoke test for A3.
+
+Verifies the 3-turn RLAIF pipeline (answer → critique → revise → reward → GRPO)
+end-to-end on CPU using distilgpt2 + a heuristic judge (no GPU, no API needed).
+
+Usage:
+    cd /home/laptop/AUtonomous/rl-advanced
+    python -m projects.a3_rlaif_constitutional.scripts.smoke_cpu
+"""
 
 import sys
 import torch
@@ -90,6 +99,7 @@ def teacher_force_loss(model, tokenizer, prompt_text: str, target_text: str):
 
 def main():
     print(f"A3 RLAIF Constitutional — CPU smoke ({BASE_MODEL})")
+    print("=" * 55)
 
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
     if tokenizer.pad_token is None:
@@ -112,17 +122,20 @@ def main():
                 r = compute_reward(prompt, answer, critique, revised)
                 group_rewards.append(r)
 
+                # Teacher-force on revised answer (the token we want to improve)
                 prompt_text = f"Q: {prompt}\nA:"
                 loss = teacher_force_loss(model, tokenizer, prompt_text,
                                           revised[:200])
                 group_losses.append(loss)
 
+            # GRPO: normalize rewards in group
             mean_r = sum(group_rewards) / len(group_rewards)
             std_r = (sum((r - mean_r) ** 2 for r in group_rewards)
                      / len(group_rewards)) ** 0.5 + 1e-8
             advantages = [(r - mean_r) / std_r for r in group_rewards]
 
-            # advantage * CE_loss: minimizing reduces CE on good rollouts, increases on bad
+            # GRPO loss = advantage * CE_loss (gradient descent minimizes this,
+            # reducing CE on good rollouts and increasing it on bad ones)
             for adv, loss in zip(advantages, group_losses):
                 step_loss = step_loss + (adv * loss) / (N_PROMPTS * GROUP_SIZE)
 
@@ -138,6 +151,7 @@ def main():
         print(f"Step {step}/{N_STEPS}: loss={step_loss.item():.4f}, "
               f"mean_reward={mean_reward:.4f}", flush=True)
 
+    # Save checkpoint
     CKPT_DIR.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(CKPT_DIR)
     tokenizer.save_pretrained(CKPT_DIR)

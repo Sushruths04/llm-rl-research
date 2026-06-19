@@ -1,4 +1,12 @@
-"""A3 RLAIF Constitutional training script."""
+"""
+projects/a3-rlaif-constitutional/scripts/train.py — A3 training script.
+
+Wires together: data, judge, model, multi-turn rollout, reward, GRPO trainer.
+
+Usage:
+    python projects/a3-rlaif-constitutional/scripts/train.py \
+        --config configs/base.yaml
+"""
 
 import argparse
 import json
@@ -48,8 +56,11 @@ def main():
         raise ValueError("HF_TOKEN environment variable not set")
     set_seed(cfg.training.seed)
 
+    print("=" * 60)
     print("A3: RLAIF Constitutional — Training")
+    print("=" * 60)
 
+    # Logger
     logger = DualLogger(
         project=cfg.logging.project,
         run_name="rlaif-training",
@@ -58,27 +69,32 @@ def main():
         use_tb=True,
     )
 
+    # Load constitution
     const_path = PROJECT_ROOT / "data" / "constitution.md"
     constitution = const_path.read_text() if const_path.exists() else ""
 
+    # Load tokenizer
     from transformers import AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(cfg.model.base_id, trust_remote_code=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    print("\nloading prompts...")
+    # Load data
+    print("\n[1/6] Loading prompts...")
     from datasets import load_dataset
     ds = load_dataset(cfg.data.dataset, split="train")
     prompts = [item["prompt"] for item in ds.select(range(min(cfg.data.n_prompts, len(ds))))]
     print(f"  Loaded {len(prompts)} prompts")
 
-    print("loading models...")
+    # Load models
+    print("\n[2/6] Loading models...")
     from projects.a1_r1_zero_mini.src.model_setup import load_policy_model, load_reference_model
 
     policy_model, _ = load_policy_model(cfg)
     ref_model = load_reference_model(cfg)
 
-    print("initializing judge...")
+    # Initialize judge
+    print("\n[3/6] Initializing judge...")
     from projects.a3_rlaif_constitutional.src.judge import JudgeLLM
     judge = JudgeLLM(
         provider=cfg.judge.provider,
@@ -86,7 +102,8 @@ def main():
         cache_dir=cfg.judge.cache_dir,
     )
 
-    print("initializing rollout engine...")
+    # Initialize rollout engine
+    print("\n[4/6] Initializing rollout engine...")
     from projects.a1_r1_zero_mini.src.generate import VLLMRollout
     rollout_engine = VLLMRollout(
         base_model_id=cfg.model.base_id,
@@ -96,6 +113,7 @@ def main():
         use_vllm=getattr(cfg.rollout, "use_vllm", True),
     )
 
+    # Initialize KL controller
     from projects.a1_r1_zero_mini.src.kl_controller import AdaptiveKLController
     kl_ctrl = AdaptiveKLController(
         init_beta=cfg.loss.kl_init_beta,
@@ -103,7 +121,8 @@ def main():
         horizon=getattr(cfg.loss, "kl_horizon", 100),
     )
 
-    print("initializing GRPO trainer...")
+    # Initialize GRPO trainer (reuses A1 trainer)
+    print("\n[5/6] Initializing GRPO trainer...")
     from projects.a1_r1_zero_mini.src.grpo_trainer import GRPOTrainer
     from projects.a3_rlaif_constitutional.src.reward_constitutional import compute_reward
 
@@ -120,9 +139,11 @@ def main():
         accelerator=get_accelerator(mixed_precision="no"),
     )
 
+    # Create dataset
     train_dataset = [{"prompt": p, "answer": p} for p in prompts]
 
-    print(f"\ntraining for {cfg.training.steps} steps...")
+    # Training loop
+    print(f"\n[6/6] Training for {cfg.training.steps} steps...")
     batch_size = cfg.training.batch_prompts
     eval_every = cfg.training.eval_every
     save_every = cfg.training.save_every

@@ -1,4 +1,14 @@
-"""Smoke tests for shared infrastructure: config, seed, logging, eval harness, checkpointing."""
+"""
+tests/test_shared.py — Smoke tests for shared infrastructure modules.
+
+Tests:
+- Config loading and dotted access
+- Config merging
+- Seed reproducibility
+- DualLogger (TensorBoard output)
+- Eval harness registry
+- Checkpoint manager (local operations)
+"""
 
 import json
 import os
