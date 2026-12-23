@@ -2,7 +2,21 @@
 
 <p align="center"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"> <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch"> <img src="https://img.shields.io/badge/Hugging%20Face-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face"></p>
 
-<p align="center"><img src="projects/a1_r1_zero_mini/assets/reward_curve.png" width="80%" alt="Reward during GRPO training"><br><sub>Reward during GRPO training</sub></p>
+<p align="center">
+<img src="projects/a1_r1_zero_mini/assets/reward_curve.png" width="80%" alt="Reward during GRPO training" title="Reward during GRPO training">
+<br><sub>Reward during GRPO training</sub></p>
+
+## At a glance
+
+```mermaid
+flowchart TB
+n0["Shared training code"] --> n1["Reasoning: GRPO"]
+n0 --> n2["Robot policies: VLA, diffusion"]
+n0 --> n3["World models: RSSM, transformer"]
+n0 --> n4["Agents: code, web, ReAct"]
+classDef s fill:#eef2ff,stroke:#6366f1,stroke-width:2px,color:#111827
+class n0,n1,n2,n3,n4 s
+```
 
 Advanced reinforcement learning projects focused on language model training, vision-language-action policies, world models, and RL-trained agents. Built on a shared training infrastructure and runs on consumer hardware (8 GB GPU).
 
