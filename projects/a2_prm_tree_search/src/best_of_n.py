@@ -1,4 +1,20 @@
-"""Best-of-N sampling: generate N completions, score with PRM, return the highest-scoring."""
+"""
+projects/a2-prm-tree-search/src/best_of_n.py — PRM-scored Best-of-N sampling.
+
+Generates N completions for a prompt, scores each with the PRM,
+and returns the best one.
+
+Usage:
+    from projects.a2_prm_tree_search.src.best_of_n import prm_best_of_n
+
+    result = prm_best_of_n(
+        prompt="What is 2+2?",
+        policy_model=policy,
+        prm_model=prm,
+        tokenizer=tokenizer,
+        n=16,
+    )
+"""
 
 import torch
 
@@ -14,7 +30,21 @@ def prm_best_of_n(
     temperature: float = 0.8,
     max_tokens: int = 2048,
 ) -> dict:
-    """Generate n completions, score with PRM, return the best; dict has answer, scores, generations."""
+    """
+    Best-of-N sampling with PRM scoring.
+
+    Args:
+        prompt: The math problem prompt.
+        policy_model: Language model for generation.
+        prm_model: Process Reward Model for scoring.
+        tokenizer: Tokenizer.
+        n: Number of samples.
+        temperature: Sampling temperature.
+        max_tokens: Maximum tokens per generation.
+
+    Returns:
+        Dict with "answer", "best_score", "all_scores", "generations".
+    """
     generations = []
     scores = []
 
@@ -40,6 +70,7 @@ def prm_best_of_n(
         )
         generations.append(generated)
 
+        # Score with PRM
         prm_input = tokenizer(prompt + "\n\n" + generated, return_tensors="pt")
         if hasattr(prm_model, 'device'):
             prm_input = {k: v.to(prm_model.device) for k, v in prm_input.items()}
@@ -48,6 +79,7 @@ def prm_best_of_n(
             score = prm_model(**prm_input).item()
         scores.append(score)
 
+    # Find best by PRM score
     best_idx = scores.index(max(scores))
     best_generation = generations[best_idx]
     best_score = scores[best_idx]

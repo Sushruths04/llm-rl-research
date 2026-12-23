@@ -1,4 +1,14 @@
-"""PRM-guided step-level beam search on MATH-500; evaluates beam widths 2, 4, 8."""
+"""
+projects/a2-prm-tree-search/eval/math500_beam.py — PRM-guided beam search on MATH-500.
+
+Evaluates step-level beam search with PRM scoring for beam=2, 4, 8.
+
+Usage:
+    python -m projects.a2_prm_tree_search.eval.math500_beam \
+        --prm_path checkpoints/a2/prm_final \
+        --beam_width 4 \
+        --output results/a2-prm-tree-search/math500_beam.json
+"""
 
 import argparse
 import json

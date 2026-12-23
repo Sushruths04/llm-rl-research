@@ -1,4 +1,14 @@
-"""Greedy evaluation on GSM8K test set (1319 problems); writes accuracy JSON."""
+"""
+projects/a1-r1-zero-mini/eval/gsm8k.py — GSM8K evaluation.
+
+Evaluates the model on the GSM8K test set (1319 problems).
+Uses greedy generation (temperature=0) for deterministic evaluation.
+
+Usage:
+    python -m projects.a1_r1_zero_mini.eval.gsm8k \
+        --model_path checkpoints/a1/final/adapter \
+        --output results/a1-r1-zero-mini/gsm8k.json
+"""
 
 import argparse
 import json
@@ -43,12 +53,24 @@ def evaluate_gsm8k(
     max_new_tokens: int = 1024,
     batch_size: int = 4,
 ) -> dict:
-    """Evaluate on GSM8K; returns accuracy, n_samples, mean_cot_length, and per-problem results."""
+    """
+    Evaluate model on GSM8K test set.
+
+    Args:
+        model_path: Path to LoRA adapter or full model.
+        base_model_id: HuggingFace base model ID.
+        max_new_tokens: Maximum tokens to generate.
+        batch_size: Batch size for evaluation.
+
+    Returns:
+        Dict with accuracy, n_samples, mean_cot_length, and per-problem results.
+    """
     print(f"Loading base model: {base_model_id}")
     tokenizer = AutoTokenizer.from_pretrained(base_model_id, trust_remote_code=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
+    # Load base model
     model = AutoModelForCausalLM.from_pretrained(
         base_model_id,
         torch_dtype=torch.bfloat16,
@@ -56,15 +78,18 @@ def evaluate_gsm8k(
         trust_remote_code=True,
     )
 
+    # Load LoRA adapter
     if model_path is not None:
         print(f"Loading adapter from: {model_path}")
         model = PeftModel.from_pretrained(model, model_path)
 
     model.eval()
 
-    print("loading GSM8K test set...")
+    # Load GSM8K test set
+    print("Loading GSM8K test set...")
     ds = load_dataset("openai/gsm8k", "main", split="test")
 
+    # Format prompts
     system_prompt = (
         "You are a math reasoning assistant. Think step by step and "
         "put your final answer inside \\boxed{}."
@@ -83,7 +108,8 @@ def evaluate_gsm8k(
         prompts.append(prompt)
         gold_answers.append(item["answer"].split("####")[-1].strip())
 
-    print(f"evaluating {len(prompts)} problems...")
+    # Evaluate
+    print(f"Evaluating {len(prompts)} problems...")
     correct = 0
     results = []
     cot_lengths = []
@@ -110,6 +136,7 @@ def evaluate_gsm8k(
             )
 
         for j, output in enumerate(outputs):
+            # Decode only generated tokens
             generated = tokenizer.decode(
                 output[inputs["input_ids"][j].shape[0] :],
                 skip_special_tokens=True,
@@ -170,6 +197,7 @@ def main():
         batch_size=args.batch_size,
     )
 
+    # Save results
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -189,8 +217,11 @@ def main():
     with open(output_path, "w") as f:
         json.dump(output_data, f, indent=2)
 
-    print(f"GSM8K accuracy={result['accuracy']:.2%}, correct={result['correct']}/{result['n_samples']}, "
-          f"mean_cot={result['mean_cot_length']:.0f} tokens, saved to {output_path}")
+    print(f"\nGSM8K Results:")
+    print(f"  Accuracy: {result['accuracy']:.2%}")
+    print(f"  Correct: {result['correct']}/{result['n_samples']}")
+    print(f"  Mean CoT length: {result['mean_cot_length']:.0f} tokens")
+    print(f"  Results saved to: {output_path}")
 
 
 if __name__ == "__main__":

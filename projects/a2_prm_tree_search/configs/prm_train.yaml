@@ -5,19 +5,19 @@ model:
   load_4bit: true
 
 data:
-  dataset: "RLHFlow/Math-Shepherd"
+  dataset: "peiyi9979/Math-Shepherd"
   max_steps: 20
-  max_length: 4096
+  max_length: 1024
   val_split: 0.05
 
 training:
   epochs: 3
-  batch_size: 8
-  grad_accum: 2
+  batch_size: 2
+  grad_accum: 4
   lr: 1.0e-5
   max_grad_norm: 1.0
-  eval_every: 500
-  save_every: 2000
+  eval_every: 200
+  save_every: 500
   seed: 42
 
 loss:

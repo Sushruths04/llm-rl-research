@@ -1,4 +1,14 @@
-"""Greedy evaluation on MATH-500 (HuggingFaceH4/MATH-500); writes per-level accuracy JSON."""
+"""
+projects/a1-r1-zero-mini/eval/math500.py — MATH-500 evaluation.
+
+Evaluates the model on the MATH-500 subset (HuggingFaceH4/MATH-500).
+Uses greedy generation for deterministic evaluation.
+
+Usage:
+    python -m projects.a1_r1_zero_mini.eval.math500 \
+        --model_path checkpoints/a1/final/adapter \
+        --output results/a1-r1-zero-mini/math500.json
+"""
 
 import argparse
 import json
@@ -42,7 +52,18 @@ def evaluate_math500(
     max_new_tokens: int = 2048,
     batch_size: int = 4,
 ) -> dict:
-    """Evaluate on MATH-500; returns accuracy, per-level accuracy, and detailed results."""
+    """
+    Evaluate model on MATH-500 subset.
+
+    Args:
+        model_path: Path to LoRA adapter or full model.
+        base_model_id: HuggingFace base model ID.
+        max_new_tokens: Maximum tokens to generate.
+        batch_size: Batch size for evaluation.
+
+    Returns:
+        Dict with accuracy, per-level accuracy, and detailed results.
+    """
     print(f"Loading base model: {base_model_id}")
     tokenizer = AutoTokenizer.from_pretrained(base_model_id, trust_remote_code=True)
     if tokenizer.pad_token is None:
@@ -61,7 +82,8 @@ def evaluate_math500(
 
     model.eval()
 
-    print("loading MATH-500 dataset...")
+    # Load MATH-500
+    print("Loading MATH-500 dataset...")
     ds = load_dataset("HuggingFaceH4/MATH-500", split="test")
 
     system_prompt = (
@@ -87,7 +109,8 @@ def evaluate_math500(
         levels.append(item.get("level", "unknown"))
         types.append(item.get("type", "unknown"))
 
-    print(f"evaluating {len(prompts)} problems...")
+    # Evaluate
+    print(f"Evaluating {len(prompts)} problems...")
     correct = 0
     level_correct = {}
     level_total = {}
@@ -148,6 +171,7 @@ def evaluate_math500(
 
     accuracy = correct / max(len(prompts), 1)
 
+    # Per-level accuracy
     level_accuracy = {}
     for level in level_total:
         level_accuracy[level] = level_correct.get(level, 0) / level_total[level]
@@ -198,10 +222,12 @@ def main():
     with open(output_path, "w") as f:
         json.dump(output_data, f, indent=2)
 
-    print(f"MATH-500 accuracy={result['accuracy']:.2%}, correct={result['correct']}/{result['n_samples']}")
+    print(f"\nMATH-500 Results:")
+    print(f"  Accuracy: {result['accuracy']:.2%}")
+    print(f"  Correct: {result['correct']}/{result['n_samples']}")
     for level, acc in sorted(result["level_accuracy"].items()):
         print(f"  {level}: {acc:.2%}")
-    print(f"  saved to: {output_path}")
+    print(f"  Results saved to: {output_path}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,12 @@
-"""Run greedy baseline, BoN (N=4,8,16), and PRM-beam (B=2,4) on MATH-500."""
+"""
+projects/a2-prm-tree-search/eval/run_all.py — Run all A2 evaluations.
+
+Runs greedy baseline, BoN (N=4,8,16), and beam search (B=2,4).
+
+Usage:
+    python -m projects.a2_prm_tree_search.eval.run_all \
+        --prm_path checkpoints/a2/prm_final
+"""
 
 import argparse
 import json
@@ -16,20 +24,30 @@ def run_all_evals(prm_path: str, base_model: str, output_dir: str, n_problems: i
 
     results = {}
 
-    print("greedy baseline...")
+    # Greedy baseline
+    print("\n" + "=" * 60)
+    print("Greedy Baseline")
+    print("=" * 60)
     greedy = evaluate_greedy(prm_path, base_model, n_problems=n_problems)
     results["greedy"] = {"accuracy": greedy["accuracy"], "correct": greedy["correct"]}
 
+    # Best-of-N
     for n in [4, 8, 16]:
-        print(f"BoN-{n}...")
+        print(f"\n{'=' * 60}")
+        print(f"Best-of-{n}")
+        print("=" * 60)
         bon = evaluate_bon(prm_path, base_model, n_samples=n, n_problems=n_problems)
         results[f"bon{n}"] = {"accuracy": bon["accuracy"], "correct": bon["correct"]}
 
+    # Beam search
     for b in [2, 4]:
-        print(f"beam B={b}...")
+        print(f"\n{'=' * 60}")
+        print(f"Beam B={b}")
+        print("=" * 60)
         beam = evaluate_beam(prm_path, base_model, beam_width=b, n_problems=n_problems)
         results[f"beam_b{b}"] = {"accuracy": beam["accuracy"], "correct": beam["correct"]}
 
+    # Save combined
     output_path = Path(output_dir) / "eval.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -42,13 +60,17 @@ def run_all_evals(prm_path: str, base_model: str, output_dir: str, n_problems: i
             "targets": {"bon16_lift": "≥5pt", "beam_vs_bon": "beam ≥ bon16"},
         }, f, indent=2)
 
+    # Summary
+    print(f"\n{'=' * 60}")
+    print("A2 PRM Tree Search — Evaluation Summary")
+    print("=" * 60)
     print(f"{'Method':<20} {'Accuracy':<12} {'Lift':<12}")
     print("-" * 44)
     greedy_acc = results["greedy"]["accuracy"]
     for method, data in results.items():
         lift = data["accuracy"] - greedy_acc
         print(f"{method:<20} {data['accuracy']:<12.2%} {lift:+.2%}")
-    print(f"saved to: {output_path}")
+    print(f"\nResults saved to: {output_path}")
 
 
 def main():

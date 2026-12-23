@@ -1,118 +1,116 @@
-# LLM RL Research
+# RL Advanced Portfolio
 
-Advanced reinforcement learning projects focused on language model training, vision-language-action policies, world models, and RL-trained agents. Built on a shared training infrastructure and runs on consumer hardware (8 GB GPU).
+Advanced Reinforcement Learning and Agentic AI portfolio — 13 projects across 4 tracks.
 
----
+## Portfolio Overview
 
-## Projects
-
-### Track A — LLM Alignment & Reasoning
-
-| Project | Topic | Status |
-|---------|-------|--------|
-| [a1 — R1-Zero Mini](projects/a1_r1_zero_mini/) | GRPO on Qwen2.5-Math-1.5B (GSM8K) | ✅ GPU-trained (200 steps, RTX A2000) |
-| [a2 — PRM Tree Search](projects/a2_prm_tree_search/) | Process reward model + beam search on Math-Shepherd | ✅ Trained |
-| [a3 — RLAIF Constitutional](projects/a3_rlaif_constitutional/) | Constitutional AI with LLM judge | ✅ Trained |
-
-### Track B — Vision-Language-Action
-
-| Project | Topic | Status |
-|---------|-------|--------|
-| [b1 — OpenVLA Mini](projects/b1_openvla_mini/) | Small VLA policy (DINOv2 + Qwen, LIBERO) | ✅ Implemented |
-| [b2 — Diffusion Policy](projects/b2_diffusion_policy/) | UNet1D + DDIM for action prediction | ✅ Trained (215 MB checkpoint) |
-| [b3 — Flow Matching](projects/b3_flow_matching_utility/) | Conditional flow matching utility | ✅ Implemented |
-
-### Track C — World Models
-
-| Project | Topic | Status |
-|---------|-------|--------|
-| [c1 — DreamerV3 RSSM](projects/c1_dreamerv3_rssm/) | Recurrent state-space model (RSSM + symlog) | ✅ Implemented |
-| [c2 — Transformer World Model](projects/c2_transformer_world_model/) | Causal transformer over obs/act/reward tokens | ✅ Trained |
-| [c3 — MuZero MCTS Demo](projects/c3_muzero_mcts_demo/) | MCTS planning demo | ✅ Implemented |
-
-### Track D — RL Agents
-
-| Project | Topic | Status |
-|---------|-------|--------|
-| [d1 — Code Agent GRPO](projects/d1_code_agent_grpo/) | GRPO-trained code agent with subprocess sandbox | ✅ Trained |
-| [d2 — Web Agent](projects/d2_web_agent_toy/) | Lightweight web navigation agent (toy env) | ✅ Implemented |
-| [d3 — ReAct + Reflect](projects/d3_react_reflect/) | ReAct reasoning loop with reflection | ✅ Trained |
-
----
-
-## Flagship: a1 R1-Zero Mini
-
-Full GRPO training pipeline on Qwen2.5-Math-1.5B (4-bit NF4 + LoRA r=32) verified on RTX A2000 8 GB:
-
-- **Dataset:** GSM8K (7273 train, 200 held-out)
-- **Training:** 200 steps, ~42 minutes, ~1.75 GB peak GPU memory
-- **Pipeline verified:** model load → generate → reward → loss → backward → checkpoint
-- **Format learning:** model learned `\boxed{}` format (3/10 used it post-training vs 0 pre-training)
-- **Architecture:** clipped surrogate GRPO loss, group-relative advantages (G=2), adaptive KL controller, vLLM rollout hook
-
-Needs more steps and a larger group size (G≥8) for answer-level accuracy on GSM8K — the pipeline is complete.
-
----
+This repository contains implementations of frontier RL and agentic AI systems, from GRPO-based reasoning models to Vision-Language-Action architectures for robotics. Each project is designed to be reproducible on free-tier compute (Colab T4 / Kaggle P100) and produces public artifacts: HuggingFace checkpoints, evaluation JSON, analysis notebooks, and demo videos.
 
 ## Shared Infrastructure
 
-`shared/` provides reusable components used across all projects:
+All projects use a common infrastructure layer (`shared/`) providing:
+- **DualLogger**: wandb + TensorBoard unified logging
+- **BaseTrainer**: Accelerate-based distributed training wrapper
+- **Config loader**: YAML configs with dotted access and CLI overrides
+- **Checkpoint manager**: HF Hub push/pull utilities
+- **Eval harness**: Registry-pattern evaluation with standardized JSON output
+- **Reproducibility**: Deterministic seeding across all RNG sources
+- **Cloud runners**: Bootstrap scripts for Colab and Kaggle
 
-- `trainer.py` — `BaseTrainer` with gradient accumulation, mixed precision, checkpointing
-- `checkpoint_manager.py` — versioned checkpoint save/load
-- `eval_harness.py` — standard eval loop
-- `logging_wb.py` — W&B + console logging
-- `distributed.py` — multi-GPU setup via Accelerate
-- `colab_runner.py` / `kaggle_runner.py` — cloud notebook launchers
+## Projects
 
----
+| Project | Track | Status | Description |
+|---------|-------|--------|-------------|
+| [Track 0](./shared/) | Foundation | 🔄 In Progress | Shared infrastructure layer |
+| [A1: R1-Zero-Mini](./projects/a1-r1-zero-mini/) | LLM/Reasoning | ✅ Evaluated | GRPO reasoning on GSM8K+MATH |
+| [A2: PRM Tree Search](./projects/a2-prm-tree-search/) | LLM/Reasoning | ✅ Trained | Process reward model + beam search |
+| [A3: RLAIF Constitutional](./projects/a3-rlaif-constitutional/) | LLM/Reasoning | ✅ Trained | Constitutional AI self-critique agent |
+| [B1: OpenVLA-Mini](./projects/b1-openvla-mini/) | Robotics/VLA | ⏳ Planned | VLA on LIBERO with BC + PPO |
+| [B2: Diffusion Policy](./projects/b2-diffusion-policy/) | Robotics/VLA | ✅ Trained | Diffusion policy on Robomimic |
+| [B3: Flow Matching Utility](./projects/b3-flow-matching-utility/) | Robotics/VLA | 📝 Sketch | Conditional flow matching utilities |
+| [C1: DreamerV3 RSSM](./projects/c1-dreamerv3-rssm/) | RL Research | 📝 Sketch | RSSM + symlog (DreamerV3 fragment) |
+| [C2: Transformer World Model](./projects/c2-transformer-world-model/) | RL Research | ✅ Trained | IRIS/STORM on Atari100k |
+| [C3: MuZero MCTS Demo](./projects/c3-muzero-mcts-demo/) | RL Research | 📝 Sketch | MCTS planning demo (no learned networks) |
+| [D1: Code Agent GRPO](./projects/d1-code-agent-grpo/) | Agents | ✅ Trained | Code agent with test-pass reward |
+| [D2: Web Agent Toy](./projects/d2-web-agent-toy/) | Agents | 📝 Sketch | PPO on hand-coded mock web pages |
+| [D3: ReAct Reflect](./projects/d3-react-reflect/) | Agents | ✅ Trained | ReAct + retrieval + self-reflection |
 
-## Structure
+## Architecture
 
 ```
-llm-rl-research/
-├── projects/
-│   ├── a1_r1_zero_mini/
-│   │   ├── src/          # grpo_trainer, kl_controller, reward, data, model_setup
-│   │   ├── configs/
-│   │   ├── scripts/
-│   │   └── README.md
-│   ├── a2_prm_tree_search/
-│   └── ...
-├── shared/               # Shared trainer, checkpoint, logging infrastructure
-├── infra/
-│   ├── docker/           # Dockerfile for reproducible environment
-│   └── ci/               # Smoke test config
-├── tests/
-├── pyproject.toml
-└── requirements.txt
+rl-advanced/
+├── shared/                    ← Shared infrastructure (all projects import from here)
+│   ├── trainer.py             ← Accelerate-based training loop
+│   ├── logging_wb.py          ← DualLogger (wandb + TensorBoard)
+│   ├── config.py              ← YAML config loader with dotted access
+│   ├── checkpoint_manager.py  ← HF Hub push/pull
+│   ├── eval_harness.py        ← Registry-pattern evaluation
+│   ├── colab_runner.py        ← Colab bootstrap
+│   ├── kaggle_runner.py       ← Kaggle bootstrap
+│   ├── distributed.py         ← Accelerate config helpers
+│   └── seed.py                ← Reproducibility utilities
+├── projects/                  ← Flagship projects
+│   ├── a1-r1-zero-mini/
+│   ├── a2-prm-tree-search/
+│   ├── ...
+├── infra/                     ← Deployment infrastructure
+│   ├── docker/Dockerfile
+│   ├── colab/bootstrap.ipynb
+│   ├── kaggle/bootstrap.ipynb
+│   └── ci/smoke.yml
+└── tests/                     ← Shared module tests
 ```
 
----
+## How to Reproduce
 
-## Setup
+### Prerequisites
+- Python 3.11+
+- pip
+- (Optional) HuggingFace account for checkpoint sharing
+- (Optional) Weights & Biases account for experiment tracking
 
+### Setup
 ```bash
-pip install -r requirements.txt
-# or
+cd /home/laptop/AUtonomous/rl-advanced
 pip install -e .
 ```
 
-Train the flagship GRPO project:
+### Run a Project
 ```bash
-python projects/a1_r1_zero_mini/train.py --config projects/a1_r1_zero_mini/configs/gsm8k_lora.yaml
+# Smoke test (CPU, <5 min)
+python projects/a1-r1-zero-mini/scripts/train.py --config configs/smoke.yaml
+
+# Full training (GPU)
+python projects/a1-r1-zero-mini/scripts/train.py --config configs/base.yaml
 ```
 
-Docker:
+### Evaluate
 ```bash
-docker build -f infra/docker/Dockerfile -t llm-rl-research .
-docker run --gpus all llm-rl-research
+python -m shared.eval_harness --project a1-r1-zero-mini \
+    --benchmark gsm8k --checkpoint checkpoints/final \
+    --output results/a1-r1-zero-mini/gsm8k.json
 ```
 
----
+## Tech Stack
 
-## Hardware
+- **Deep Learning**: PyTorch 2.5.1, CUDA 12.1
+- **Training**: HuggingFace Accelerate, DeepSpeed (ZeRO), FlashAttention
+- **LLM**: Transformers 4.47.1, PEFT (LoRA/QLoRA), TRL, vLLM 0.6.5
+- **Quantization**: bitsandbytes (4-bit NF4)
+- **Tracking**: Weights & Biases, TensorBoard
+- **Robotics**: Gymnasium, LIBERO, Robomimic, MuJoCo, Meta-World
+- **Evaluation**: Custom eval harness with standardized JSON output
 
-- GPU: NVIDIA RTX A2000 Laptop 8 GB (a1 training verified)
-- RAM: 32 GB
-- Most Track B/C/D projects run on CPU for prototyping; Track A requires GPU for LLM training
+## Research Documentation
+
+All projects are documented in the companion Obsidian vault at:
+`/home/laptop/AUtonomous/RL_Research_Vault/`
+
+The vault contains:
+- Architecture deep-dives with diagrams
+- Mathematical explanations of all algorithms
+- Experiment tracking and results
+- Debugging war stories
+- Interview preparation materials
+- Paper summaries
+- Dataset documentation

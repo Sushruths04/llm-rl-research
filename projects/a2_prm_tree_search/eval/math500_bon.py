@@ -1,4 +1,14 @@
-"""PRM-scored Best-of-N on MATH-500; evaluates N=4, 8, 16, 32."""
+"""
+projects/a2-prm-tree-search/eval/math500_bon.py — Best-of-N with PRM scoring.
+
+Evaluates PRM-scored Best-of-N on MATH-500 for N=4, 8, 16, 32.
+
+Usage:
+    python -m projects.a2_prm_tree_search.eval.math500_bon \
+        --prm_path checkpoints/a2/prm_final \
+        --n_samples 16 \
+        --output results/a2-prm-tree-search/math500_bon.json
+"""
 
 import argparse
 import json
@@ -41,6 +51,7 @@ def evaluate_bon(
     print(f"Loading PRM from: {prm_path}")
     from projects.a2_prm_tree_search.src.prm_model import PRMModel
     prm = PRMModel.__new__(PRMModel)
+    # Load full checkpoint
     from accelerate import load_checkpoint_and_dispatch
     load_checkpoint_and_dispatch(prm, prm_path, device_map="auto")
     prm.eval()

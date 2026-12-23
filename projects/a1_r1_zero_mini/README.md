@@ -6,21 +6,21 @@ Replicating DeepSeek R1-Zero's core idea: train a small math model (Qwen2.5-Math
 
 ```bash
 # Smoke test (CPU, <5 min)
-python projects/a1_r1_zero_mini/scripts/train.py --config configs/smoke.yaml
+python projects/a1-r1-zero-mini/scripts/train.py --config configs/smoke.yaml
 
 # Full training (GPU)
-python projects/a1_r1_zero_mini/scripts/train.py --config configs/base.yaml
+python projects/a1-r1-zero-mini/scripts/train.py --config configs/base.yaml
 
 # Evaluate
-python projects/a1_r1_zero_mini/scripts/eval.py --model_path checkpoints/final/adapter
+python projects/a1-r1-zero-mini/scripts/eval.py --model_path checkpoints/a1/final/adapter
 
 # Full eval (pass@1 + maj@8 on all 3 benchmarks)
 python -m projects.a1_r1_zero_mini.eval.run_full_eval \
-    --model_path checkpoints/final/adapter \
+    --model_path checkpoints/a1/final/adapter \
     --output results/eval_full.json
 
 # Ablations (500 steps each)
-python projects/a1_r1_zero_mini/scripts/run_ablations.py --config configs/base.yaml
+python projects/a1-r1-zero-mini/scripts/run_ablations.py --config configs/base.yaml
 ```
 
 ## Architecture

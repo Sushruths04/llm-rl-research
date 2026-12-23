@@ -1,4 +1,15 @@
-"""AIME 2024 evaluation (30 problems) with Best-of-N majority voting; integer answers 0–999."""
+"""
+projects/a1-r1-zero-mini/eval/aime2024.py — AIME 2024 evaluation.
+
+Evaluates the model on AIME 2024 (30 problems) using Best-of-N majority voting.
+AIME problems are integer answers in [0, 999].
+
+Usage:
+    python -m projects.a1_r1_zero_mini.eval.aime2024 \
+        --model_path checkpoints/a1/final/adapter \
+        --n_samples 8 \
+        --output results/a1-r1-zero-mini/aime2024.json
+"""
 
 import argparse
 import json
@@ -24,13 +35,16 @@ def extract_boxed(text: str) -> str | None:
 
 
 def extract_integer(text: str) -> int | None:
-    """Extract integer from \\boxed{} or fall back to first integer found in text."""
+    """Extract integer answer from text (AIME answers are integers 0-999)."""
+    # Try boxed first
     boxed = extract_boxed(text)
     if boxed is not None:
+        # Extract just the number
         match = re.search(r"(\d+)", boxed)
         if match:
             return int(match.group(1))
 
+    # Fallback: find any integer in the text
     match = re.search(r"(\d+)", text)
     if match:
         return int(match.group(1))
@@ -39,7 +53,15 @@ def extract_integer(text: str) -> int | None:
 
 
 def majority_vote(predictions: list[int | None]) -> int | None:
-    """Return the most common prediction, or None if all are None."""
+    """
+    Return the most common prediction (majority vote).
+
+    Args:
+        predictions: List of predictions from N samples.
+
+    Returns:
+        Most common prediction, or None if no valid predictions.
+    """
     valid = [p for p in predictions if p is not None]
     if not valid:
         return None
@@ -54,7 +76,19 @@ def evaluate_aime2024(
     n_samples: int = 8,
     batch_size: int = 4,
 ) -> dict:
-    """Evaluate on AIME 2024 with BoN majority voting; returns accuracy and per-problem results."""
+    """
+    Evaluate model on AIME 2024 using Best-of-N majority voting.
+
+    Args:
+        model_path: Path to LoRA adapter.
+        base_model_id: HuggingFace base model ID.
+        max_new_tokens: Maximum tokens to generate.
+        n_samples: Number of samples per problem for majority voting.
+        batch_size: Batch size for evaluation.
+
+    Returns:
+        Dict with accuracy, per-problem results.
+    """
     print(f"Loading base model: {base_model_id}")
     tokenizer = AutoTokenizer.from_pretrained(base_model_id, trust_remote_code=True)
     if tokenizer.pad_token is None:
@@ -73,7 +107,8 @@ def evaluate_aime2024(
 
     model.eval()
 
-    print("loading AIME 2024 dataset...")
+    # Load AIME 2024
+    print("Loading AIME 2024 dataset...")
     ds = load_dataset("Maxwell-Jia/AIME_2024", split="test")
 
     system_prompt = (
@@ -95,7 +130,8 @@ def evaluate_aime2024(
         prompts.append(prompt)
         gold_answers.append(int(item["answer"]))
 
-    print(f"evaluating {len(prompts)} problems with BoN-{n_samples}...")
+    # Evaluate with Best-of-N
+    print(f"Evaluating {len(prompts)} problems with BoN-{n_samples}...")
     correct = 0
     results = []
 
@@ -103,6 +139,7 @@ def evaluate_aime2024(
         prompt = prompts[i]
         gold = gold_answers[i]
 
+        # Generate N samples
         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
 
         predictions = []
@@ -128,6 +165,7 @@ def evaluate_aime2024(
                 pred = extract_integer(generated)
                 predictions.append(pred)
 
+        # Majority vote
         final_pred = majority_vote(predictions)
         is_correct = final_pred is not None and final_pred == gold
 
@@ -193,7 +231,10 @@ def main():
     with open(output_path, "w") as f:
         json.dump(output_data, f, indent=2)
 
-    print(f"AIME 2024 accuracy={result['accuracy']:.2%}, correct={result['correct']}/{result['n_samples']}, saved to {output_path}")
+    print(f"\nAIME 2024 Results:")
+    print(f"  Accuracy: {result['accuracy']:.2%}")
+    print(f"  Correct: {result['correct']}/{result['n_samples']}")
+    print(f"  Results saved to: {output_path}")
 
 
 if __name__ == "__main__":

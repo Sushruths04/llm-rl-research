@@ -1,4 +1,6 @@
-"""Tests for step_splitter: split, build_partial_chains, extract_step_labels."""
+"""
+projects/a2-prm-tree-search/tests/test_step_splitter.py — Tests for step splitting.
+"""
 
 import sys
 from pathlib import Path
