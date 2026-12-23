@@ -1,4 +1,8 @@
-# LLM RL Research
+<p align="center"><img src="docs/banner.svg" alt="LLM + RL Research" width="100%"></p>
+
+<p align="center"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"> <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch"> <img src="https://img.shields.io/badge/Hugging%20Face-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face"></p>
+
+<p align="center"><img src="projects/a1_r1_zero_mini/assets/reward_curve.png" width="80%" alt="Reward during GRPO training"><br><sub>Reward during GRPO training</sub></p>
 
 Advanced reinforcement learning projects focused on language model training, vision-language-action policies, world models, and RL-trained agents. Built on a shared training infrastructure and runs on consumer hardware (8 GB GPU).
 
