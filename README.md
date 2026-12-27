@@ -1,10 +1,10 @@
-<img src="docs/media/header.webp" width="100%" alt="LLMs that learn by reward. Twelve small research builds for one 8 GB graphics card.">
+<img src="docs/media/header.webp" width="100%" alt="RL for language models. Twelve small studies that fit on one 8 GB graphics card.">
 
-**How do you teach a language model to reason, not just to talk?** One answer is to let it try, check the result, and reward what worked. These twelve builds explore that idea, from maths to robot actions.
+Twelve small studies on training language models with rewards: the model tries, a rule checks the result, and better attempts become more likely. Topics range from maths to robot actions.
 
 ## How it works
 
-<img src="docs/media/how-it-works.webp" width="100%" alt="1. Ask: The model gets a problem. 2. Answer: It writes several attempts. 3. Score: A rule checks each attempt. 4. Improve: Better attempts become more likely.">
+<img src="docs/media/how-it-works.webp" width="100%" alt="Ask: The model gets a problem. Answer: It writes several attempts. Score: A rule checks each attempt. Improve: Better attempts become more likely.">
 
 ## The projects
 
